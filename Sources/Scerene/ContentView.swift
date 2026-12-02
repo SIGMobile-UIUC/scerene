@@ -5,9 +5,14 @@
 //  Created by John on 11/3/26.
 //
 
-import AppKit
-import SwiftCrossUI
+//import AppKit
+//import AppKitBackend
+#if canImport(AppKitBackend)
 import AppKitBackend
+#elseif canImport(WinUIBackend)
+import WinUIBackend
+#endif
+import SwiftCrossUI
 
 struct ContentView: View {
     var body: some View {

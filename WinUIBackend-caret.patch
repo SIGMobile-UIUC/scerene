@@ -1,0 +1,59 @@
+--- a/Sources/WinUIBackend/WinUIBackend.swift	2026-12-02 15:36:21.159457632 -0600
++++ b/Sources/WinUIBackend/WinUIBackend.swift	2026-12-02 15:36:21.228248860 -0600
+@@ -697,6 +697,11 @@
+     /// WinUIElementRepresentable.
+     @MainActor
+     public static func naturalSize(of widget: Widget) -> SIMD2<Int> {
++        // The caret editor is a Grid wrapping a TextBox; measure the TextBox.
++        if let editor = widget as? CaretTextEditor {
++            return naturalSize(of: editor.textBox)
++        }
++
+         let allocation = WindowsFoundation.Size(
+             width: .infinity,
+             height: .infinity
+@@ -1341,15 +1346,27 @@
+         _ = textEditor.resources.insert("TextControlBackgroundFocused", brush)
+         _ = textEditor.resources.insert("TextControlBorderBrushFocused", brush)
+ 
++        // Wrap the TextBox so a custom caret can be drawn over it.
++        if WinUIBackend.useCaretEditor {
++            return CaretTextEditor(textBox: textEditor)
++        }
+         return textEditor
+     }
+ 
++    /// The TextBox inside a text editor widget, wrapped or not.
++    private func textBox(ofTextEditor widget: Widget) -> TextBox {
++        if let editor = widget as? CaretTextEditor {
++            return editor.textBox
++        }
++        return widget as! TextBox
++    }
++
+     public func updateTextEditor(
+         _ textEditor: Widget,
+         environment: EnvironmentValues,
+         onChange: @escaping (String) -> Void
+     ) {
+-        let textEditor = (textEditor as! TextBox)
++        let textEditor = textBox(ofTextEditor: textEditor)
+         internalState.textFieldChangeActions[ObjectIdentifier(textEditor)] = onChange
+         environment.apply(to: textEditor)
+ 
+@@ -1357,13 +1374,13 @@
+     }
+ 
+     public func setContent(ofTextEditor textEditor: Widget, to content: String) {
+-        let textEditor = textEditor as! TextBox
++        let textEditor = textBox(ofTextEditor: textEditor)
+         textEditor.shouldBlockNextChangedSignal = true
+         textEditor.text = content
+     }
+ 
+     public func getContent(ofTextEditor textEditor: Widget) -> String {
+-        (textEditor as! TextBox).text
++        textBox(ofTextEditor: textEditor).text
+     }
+ 
+     func updateInputScope(

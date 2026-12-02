@@ -1,5 +1,10 @@
-import AppKit
+//import AppKit
 import Foundation
+#if canImport(AppKitBackend)
+import AppKitBackend
+#elseif canImport(WinUIBackend)
+import WinUIBackend
+#endif
 import SwiftCrossUI
 
 enum ComponentCategory: String, CaseIterable {

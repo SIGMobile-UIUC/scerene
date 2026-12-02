@@ -1,6 +1,11 @@
-import AppKit
-import SwiftCrossUI
+//import AppKit
+//import AppKitBackend
+#if canImport(AppKitBackend)
 import AppKitBackend
+#elseif canImport(WinUIBackend)
+import WinUIBackend
+#endif
+import SwiftCrossUI
 
 
 @main
@@ -15,10 +20,10 @@ struct ScereneApp: App {
             .background(Color.themeBackground);
         }
 
-        WindowGroup("Component Explorer") {
-            ComponentExplorer()
-        }
-        .defaultSize(width: 900, height: 700)
+        // WindowGroup("Component Explorer") {
+        //     ComponentExplorer()
+        // }
+        // .defaultSize(width: 900, height: 700)
     }
 }
 
