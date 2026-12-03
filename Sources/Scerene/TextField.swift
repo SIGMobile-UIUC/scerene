@@ -5,9 +5,13 @@
 //  Created by John on 11/3/26.
 //
 
-import AppKit
+//import AppKit
 import SwiftCrossUI
+#if canImport(AppKitBackend)
 import AppKitBackend
+#elseif canImport(WinUIBackend)
+import WinUIBackend
+#endif
 import Markdown
 
 

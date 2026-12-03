@@ -1,6 +1,10 @@
-import AppKit
+//import AppKit
 import SwiftCrossUI
+#if canImport(AppKitBackend)
 import AppKitBackend
+#elseif canImport(WinUIBackend)
+import WinUIBackend
+#endif
 
 
 @main
