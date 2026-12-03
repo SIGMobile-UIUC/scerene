@@ -1,11 +1,18 @@
 //import AppKit
+<<<<<<< HEAD
 //import AppKitBackend
+=======
+import SwiftCrossUI
+>>>>>>> tabs_copy
 #if canImport(AppKitBackend)
 import AppKitBackend
 #elseif canImport(WinUIBackend)
 import WinUIBackend
 #endif
+<<<<<<< HEAD
 import SwiftCrossUI
+=======
+>>>>>>> tabs_copy
 
 
 @main
@@ -13,7 +20,7 @@ struct ScereneApp: App {
     var body: some Scene {
         WindowGroup("Scerene") {
             VStack {
-                TextField(normal: false).background(Color.black)
+                TabbedEditor()
                 //ContentView()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
