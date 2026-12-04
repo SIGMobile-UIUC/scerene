@@ -5,21 +5,12 @@
 //  Created by John on 11/3/26.
 //
 
-//import AppKit
-<<<<<<< HEAD
-//import AppKitBackend
-=======
-import SwiftCrossUI
->>>>>>> tabs_copy
 #if canImport(AppKitBackend)
 import AppKitBackend
 #elseif canImport(WinUIBackend)
 import WinUIBackend
 #endif
-<<<<<<< HEAD
 import SwiftCrossUI
-=======
->>>>>>> tabs_copy
 
 struct ContentView: View {
     var body: some View {

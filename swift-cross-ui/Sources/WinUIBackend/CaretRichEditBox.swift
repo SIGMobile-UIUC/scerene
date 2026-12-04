@@ -80,9 +80,19 @@ public enum CaretRichEditBox {
     /// scaled displays. Turn off if it makes the caret drift left instead.
     public static var correctForDisplayScale = true
 
+    /// WinUI measures caret positions relative to the window, not the text
+    /// box. This subtracts the text box's own position in the window, so the
+    /// caret stays aligned wherever the editor sits (e.g. under the tab bar).
+    /// Turn off if the cyan caret ends up too high or too far left.
+    public static var caretRectIsWindowRelative = true
+
     /// Prints caret positions and measurement errors to the console.
     /// Turn off once the caret behaves.
-    public static var debugLogging = true
+    public static var debugLogging = false
+
+    /// Nudge the caret if it sits slightly off the real one on your machine.
+    public static var offsetX: Double = 2.5
+    public static var offsetY: Double = 0
 
     /// Functions that receive the editor's text and return formatting.
     /// Stored for API compatibility with macOS; not applied on Windows yet.
@@ -247,13 +257,17 @@ final class CaretTextEditor: WinUI.Grid {
         let index = min(max(Int(textBox.selectionStart), 0), length)
         let fallbackHeight = Float(max(textBox.fontSize * 1.33, 16))
 
+        // Where the text box's top-left corner is, in the same units WinUI
+        // uses for its measurements.
+        let start = textBoxOriginInMeasurementUnits()
+
         // Empty box, or caret before the first character: top-left corner.
         if length == 0 || index == 0 {
             var height = fallbackHeight
             if length > 0, let first = measure(index: 0, trailingEdge: true) {
                 height = first.height
             }
-            return WindowsFoundation.Rect(x: 0, y: 0, width: 0, height: height)
+            return WindowsFoundation.Rect(x: start.x, y: start.y, width: 0, height: height)
         }
 
         guard let before = measure(index: index - 1, trailingEdge: true) else {
@@ -268,7 +282,7 @@ final class CaretTextEditor: WinUI.Grid {
         let isLineBreak = previous == 13 || previous == 10  // "\r" or "\n"
         if isLineBreak {
             return WindowsFoundation.Rect(
-                x: 0,
+                x: start.x,
                 y: before.y + before.height,
                 width: 0,
                 height: before.height
@@ -286,6 +300,24 @@ final class CaretTextEditor: WinUI.Grid {
         }
 
         return before
+    }
+
+    /// The text box's top-left corner in window coordinates (scaled units),
+    /// or (0, 0) if caretRectIsWindowRelative is off.
+    private func textBoxOriginInWindow() -> (x: Double, y: Double) {
+        guard CaretRichEditBox.caretRectIsWindowRelative,
+              let transform = try? textBox.transformToVisual(nil),
+              let point = try? transform.transformPoint(WindowsFoundation.Point(x: 0, y: 0))
+        else { return (0, 0) }
+        return (Double(point.x), Double(point.y))
+    }
+
+    /// Same corner, but in the raw units getRectFromCharacterIndex returns
+    /// (i.e. before dividing by the display scale).
+    private func textBoxOriginInMeasurementUnits() -> (x: Float, y: Float) {
+        let origin = textBoxOriginInWindow()
+        let scale = displayScale()
+        return (Float(origin.x * scale), Float(origin.y * scale))
     }
 
     /// The display scale WinUI renders at: 1.0 at 100%, 1.25 at 125%, etc.
@@ -328,14 +360,15 @@ final class CaretTextEditor: WinUI.Grid {
         // On scaled displays the measurement comes back in physical pixels,
         // but the overlay is laid out in scaled units, so convert.
         let scale = displayScale()
-        let caretX = Double(rect.x) / scale
-        let caretY = Double(rect.y) / scale
+        let origin = textBoxOriginInWindow()
+        let caretX = Double(rect.x) / scale - origin.x
+        let caretY = Double(rect.y) / scale - origin.y
         let caretHeight = Double(rect.height) / scale
 
         // Centre the bar on the caret's edge so it covers the built-in caret.
         let target = (
-            x: caretX - CaretRichEditBox.caretWidth / 2,
-            y: caretY
+            x: caretX - CaretRichEditBox.caretWidth / 2 + CaretRichEditBox.offsetX,
+            y: caretY + CaretRichEditBox.offsetY
         )
         setSize(of: caret, height: max(caretHeight, 1))
 
@@ -343,12 +376,12 @@ final class CaretTextEditor: WinUI.Grid {
         // blinks), and is a little taller so no tip of the real caret shows.
         coverBrush.color = coverColor()
         setSize(of: cover, width: CaretRichEditBox.coverWidth, height: max(caretHeight, 1) + 2)
-        coverTransform.x = caretX - CaretRichEditBox.coverWidth / 2
+        coverTransform.x = caretX - CaretRichEditBox.coverWidth / 2 + CaretRichEditBox.offsetX
         coverTransform.y = target.y - 1
 
         let moved = !hasPosition || target.x != slideTo.x || target.y != slideTo.y
         if moved && CaretRichEditBox.debugLogging {
-            print("[Caret] start=\(textBox.selectionStart) length=\(textBox.text.utf16.count) rect=(\(rect.x), \(rect.y), h \(rect.height)) scale=\(scale) drawnAt=\(caretX)")
+            print("[Caret] start=\(textBox.selectionStart) length=\(textBox.text.utf16.count) rect=(\(rect.x), \(rect.y), h \(rect.height)) scale=\(scale) editorAt=(\(origin.x), \(origin.y)) drawnAt=(\(caretX), \(caretY))")
         }
         if moved {
             lastMoveTime = Date()
